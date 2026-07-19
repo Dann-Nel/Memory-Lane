@@ -1,21 +1,38 @@
 /* ===================================================================
-   Memory Lane — client-side photo album
-   Photos & text live in your browser (localStorage). Nothing is
-   uploaded to a server, so the album is private until you print or
-   export it.
+   Memory Lane — photo album
+
+   Runs in two modes, chosen automatically at startup:
+
+   • Shared / cloud  — when the serverless API (Netlify Functions +
+     Blobs) is reachable at /api, everyone who opens the site sees and
+     contributes to ONE shared album. Photos live in Blob storage.
+
+   • This device     — when there's no backend (e.g. the file opened
+     directly, or plain static hosting), everything is kept privately
+     in this browser's localStorage, exactly as before.
+
+   The rest of the app talks to a `backend` object, so the UI code is
+   the same in both modes.
    =================================================================== */
 
 (function () {
   "use strict";
 
   const STORAGE_KEY = "memoryLane.v1";
+  const PASS_KEY = "memoryLane.passcode";
+  const API = "/api";
   const MAX_DIMENSION = 1600;   // downscale big photos so storage doesn't overflow
   const JPEG_QUALITY = 0.82;
 
   /* ---------------- State ---------------- */
-  let entries = [];          // [{ id, title, author, memory, date, photos:[dataURL] }]
-  let stagedPhotos = [];     // photos in the open dialog
+  let entries = [];          // [{ id, title, author, memory, date, photos:[ref] }]
+  let stagedPhotos = [];     // [{ url, id }] items in the open dialog
   let editingId = null;      // id being edited, or null when adding
+  let backend = null;        // LocalBackend or CloudBackend (set in init)
+  let CLOUD = false;         // true once a backend API is detected
+
+  // A photo "ref" is a data URL in local mode, or a photo id in cloud mode.
+  const photoSrc = (ref) => (CLOUD ? `${API}/photo/${ref}` : ref);
 
   /* ---------------- Elements ---------------- */
   const el = {
@@ -35,43 +52,173 @@
     authorInput: document.getElementById("authorInput"),
     memoryInput: document.getElementById("memoryInput"),
     cancelBtn: document.getElementById("cancelBtn"),
+    saveBtn: document.getElementById("saveBtn"),
     coverTitle: document.getElementById("coverTitle"),
     coverSub: document.getElementById("coverSub"),
+    modeBadge: document.getElementById("modeBadge"),
   };
 
   /* ===================================================================
-     Persistence
+     Backends
+     Each exposes the same async API so the UI doesn't care which is used:
+       loadAll()                     -> { entries, coverTitle, coverSub }
+       uploadPhoto(dataURL)          -> photo ref (data URL or id)
+       createEntry({..., photos})    -> void
+       updateEntry(id, {..., photos})-> void
+       deleteEntry(id)               -> void
+       saveSettings({coverTitle,...})-> void
      =================================================================== */
-  function load() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const data = JSON.parse(raw);
-      entries = Array.isArray(data.entries) ? data.entries : [];
-      if (data.coverTitle) el.coverTitle.textContent = data.coverTitle;
-      if (data.coverSub) el.coverSub.textContent = data.coverSub;
-    } catch (e) {
-      console.warn("Could not load saved album:", e);
-    }
+
+  function genId() {
+    return "e" + Date.now() + Math.random().toString(36).slice(2, 7);
   }
 
-  function save() {
+  // ---- local (this device) ----
+  function readLS() {
     try {
-      const payload = {
-        version: 1,
-        coverTitle: el.coverTitle.textContent.trim(),
-        coverSub: el.coverSub.textContent.trim(),
-        entries: entries,
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { /* ignore */ }
+    return { version: 1, coverTitle: "", coverSub: "", entries: [] };
+  }
+  function writeLS(data) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch (e) {
       alert(
         "Your browser ran out of local storage space, so the last change " +
         "couldn't be saved. Try using fewer or smaller photos, or Export " +
         "your album to a file to keep it safe."
       );
-      console.error(e);
+      throw e;
     }
+  }
+
+  const LocalBackend = {
+    async loadAll() {
+      const d = readLS();
+      return {
+        entries: Array.isArray(d.entries) ? d.entries : [],
+        coverTitle: d.coverTitle,
+        coverSub: d.coverSub,
+      };
+    },
+    async uploadPhoto(dataURL) { return dataURL; },
+    async createEntry(entry) {
+      const d = readLS();
+      d.entries.push({ ...entry, id: genId(), date: new Date().toISOString() });
+      writeLS(d);
+    },
+    async updateEntry(id, entry) {
+      const d = readLS();
+      const i = d.entries.findIndex((x) => x.id === id);
+      if (i >= 0) d.entries[i] = { ...d.entries[i], ...entry };
+      writeLS(d);
+    },
+    async deleteEntry(id) {
+      const d = readLS();
+      d.entries = d.entries.filter((x) => x.id !== id);
+      writeLS(d);
+    },
+    async saveSettings(cover) {
+      const d = readLS();
+      d.coverTitle = cover.coverTitle;
+      d.coverSub = cover.coverSub;
+      writeLS(d);
+    },
+  };
+
+  // ---- cloud (shared) ----
+  async function cloudFetch(path, opts = {}, allowRetry = true) {
+    const isWrite = opts.method && opts.method !== "GET";
+    const headers = { ...(opts.headers || {}) };
+    const pass = localStorage.getItem(PASS_KEY);
+    if (pass) headers["x-album-passcode"] = pass;
+
+    const res = await fetch(path, { ...opts, headers });
+
+    if (res.status === 401 && isWrite && allowRetry) {
+      const entered = prompt(
+        "This album is passcode-protected. Enter the album passcode to contribute:"
+      );
+      if (entered) {
+        localStorage.setItem(PASS_KEY, entered);
+        return cloudFetch(path, opts, false);
+      }
+    }
+    if (!res.ok && isWrite) {
+      let detail = "";
+      try { detail = (await res.json()).error || ""; } catch (e) { /* ignore */ }
+      if (res.status === 401) throw new Error("Wrong or missing album passcode.");
+      if (res.status === 403) throw new Error("Only the album owner can do that.");
+      throw new Error("Server error (" + res.status + (detail ? ": " + detail : "") + ").");
+    }
+    return res;
+  }
+
+  const CloudBackend = {
+    async loadAll() {
+      const entries = await cloudFetch(`${API}/memories`).then((r) => r.json());
+      let cover = {};
+      try { cover = await cloudFetch(`${API}/settings`).then((r) => r.json()); }
+      catch (e) { /* settings are optional */ }
+      return { entries, coverTitle: cover.coverTitle, coverSub: cover.coverSub };
+    },
+    async uploadPhoto(dataURL) {
+      const r = await cloudFetch(`${API}/photo`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ data: dataURL }),
+      });
+      return (await r.json()).id;
+    },
+    async createEntry(entry) {
+      await cloudFetch(`${API}/memories`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(entry),
+      });
+    },
+    async updateEntry(id, entry) {
+      await cloudFetch(`${API}/memories/${id}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(entry),
+      });
+    },
+    async deleteEntry(id) {
+      await cloudFetch(`${API}/memories/${id}`, { method: "DELETE" });
+    },
+    async saveSettings(cover) {
+      await cloudFetch(`${API}/settings`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(cover),
+      });
+    },
+  };
+
+  // Detect a live backend once, at startup.
+  async function detectBackend() {
+    try {
+      const res = await fetch(`${API}/memories`, { method: "GET" });
+      if (res.ok) { CLOUD = true; return CloudBackend; }
+    } catch (e) { /* no backend reachable */ }
+    CLOUD = false;
+    return LocalBackend;
+  }
+
+  // Pull the whole album from whichever backend is active, then repaint.
+  async function reload() {
+    try {
+      const data = await backend.loadAll();
+      entries = Array.isArray(data.entries) ? data.entries : [];
+      if (data.coverTitle) el.coverTitle.textContent = data.coverTitle;
+      if (data.coverSub) el.coverSub.textContent = data.coverSub;
+    } catch (e) {
+      console.error("Could not load album:", e);
+    }
+    render();
   }
 
   /* ===================================================================
@@ -112,7 +259,7 @@
     for (const file of files) {
       try {
         const dataURL = await fileToDownscaledDataURL(file);
-        stagedPhotos.push(dataURL);
+        stagedPhotos.push({ url: dataURL, id: null });
       } catch (e) {
         console.warn("Skipped a file:", file.name, e);
       }
@@ -125,7 +272,9 @@
      =================================================================== */
   function openDialog(entry) {
     editingId = entry ? entry.id : null;
-    stagedPhotos = entry ? entry.photos.slice() : [];
+    stagedPhotos = entry
+      ? entry.photos.map((ref) => ({ url: photoSrc(ref), id: CLOUD ? ref : null }))
+      : [];
     el.dialogTitle.textContent = entry ? "Edit memory" : "Add a memory";
     el.titleInput.value = entry ? entry.title || "" : "";
     el.authorInput.value = entry ? entry.author || "" : "";
@@ -143,11 +292,11 @@
 
   function renderPreviews() {
     el.previewGrid.innerHTML = "";
-    stagedPhotos.forEach((src, i) => {
+    stagedPhotos.forEach((item, i) => {
       const wrap = document.createElement("div");
       wrap.className = "preview-thumb";
       const img = document.createElement("img");
-      img.src = src;
+      img.src = item.url;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = "×";
@@ -161,7 +310,7 @@
     });
   }
 
-  function submitEntry(e) {
+  async function submitEntry(e) {
     e.preventDefault();
     const title = el.titleInput.value.trim();
     const author = el.authorInput.value.trim();
@@ -172,27 +321,30 @@
       return;
     }
 
-    if (editingId) {
-      const entry = entries.find((x) => x.id === editingId);
-      if (entry) {
-        entry.title = title;
-        entry.author = author;
-        entry.memory = memory;
-        entry.photos = stagedPhotos.slice();
+    setSaving(true);
+    try {
+      // Existing photos keep their ref; new ones are uploaded first.
+      const photos = [];
+      for (const item of stagedPhotos) {
+        photos.push(item.id != null ? item.id : await backend.uploadPhoto(item.url));
       }
-    } else {
-      entries.push({
-        id: "e" + Date.now() + Math.random().toString(36).slice(2, 7),
-        title,
-        author,
-        memory,
-        date: new Date().toISOString(),
-        photos: stagedPhotos.slice(),
-      });
+      const entry = { title, author, memory, photos };
+      if (editingId) await backend.updateEntry(editingId, entry);
+      else await backend.createEntry(entry);
+
+      await reload();
+      closeDialog();
+    } catch (err) {
+      alert("Couldn't save this memory: " + err.message);
+      console.error(err);
+    } finally {
+      setSaving(false);
     }
-    save();
-    render();
-    closeDialog();
+  }
+
+  function setSaving(on) {
+    el.saveBtn.disabled = on;
+    el.saveBtn.textContent = on ? "Saving…" : "Save memory";
   }
 
   /* ===================================================================
@@ -226,7 +378,7 @@
       const countClass = count === 1 ? "count-1" : count === 2 ? "count-2" : "count-3plus";
       const photosHTML = count
         ? `<div class="entry-photos ${countClass}">` +
-            entry.photos.map((src) => `<img src="${src}" alt="" loading="lazy">`).join("") +
+            entry.photos.map((ref) => `<img src="${photoSrc(ref)}" alt="" loading="lazy">`).join("") +
           `</div>`
         : "";
 
@@ -244,11 +396,14 @@
       `;
 
       section.querySelector("[data-edit]").addEventListener("click", () => openDialog(entry));
-      section.querySelector("[data-del]").addEventListener("click", () => {
-        if (confirm("Delete this memory? This cannot be undone.")) {
-          entries = entries.filter((x) => x.id !== entry.id);
-          save();
-          render();
+      section.querySelector("[data-del]").addEventListener("click", async () => {
+        if (!confirm("Delete this memory? This cannot be undone.")) return;
+        try {
+          await backend.deleteEntry(entry.id);
+          await reload();
+        } catch (err) {
+          alert("Couldn't delete this memory: " + err.message);
+          console.error(err);
         }
       });
 
@@ -263,53 +418,94 @@
   }
 
   /* ===================================================================
-     Export / Import (so the album can move between devices / people)
+     Export / Import
+     The export file always inlines photos as data URLs so it's fully
+     portable — you can import it on any device, in either mode.
      =================================================================== */
-  function exportAlbum() {
-    const payload = {
-      version: 1,
-      coverTitle: el.coverTitle.textContent.trim(),
-      coverSub: el.coverSub.textContent.trim(),
-      entries: entries,
-    };
-    const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "memory-lane-album.json";
-    a.click();
-    URL.revokeObjectURL(url);
+  async function refToDataURL(ref) {
+    if (!CLOUD) return ref; // already a data URL
+    const res = await fetch(photoSrc(ref));
+    const blob = await res.blob();
+    return await new Promise((resolve) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.readAsDataURL(blob);
+    });
+  }
+
+  async function exportAlbum() {
+    el.exportBtn.disabled = true;
+    const prev = el.exportBtn.textContent;
+    el.exportBtn.textContent = "Preparing…";
+    try {
+      const out = {
+        version: 1,
+        coverTitle: el.coverTitle.textContent.trim(),
+        coverSub: el.coverSub.textContent.trim(),
+        entries: [],
+      };
+      for (const en of entries) {
+        const photos = [];
+        for (const ref of en.photos) photos.push(await refToDataURL(ref));
+        out.entries.push({
+          title: en.title, author: en.author, memory: en.memory,
+          date: en.date, photos,
+        });
+      }
+      const blob = new Blob([JSON.stringify(out)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "memory-lane-album.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      alert("Couldn't export the album: " + err.message);
+      console.error(err);
+    } finally {
+      el.exportBtn.disabled = false;
+      el.exportBtn.textContent = prev;
+    }
   }
 
   function importAlbum(file) {
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
+      let incoming;
       try {
         const data = JSON.parse(reader.result);
-        const incoming = Array.isArray(data.entries) ? data.entries : [];
-        if (!incoming.length) {
-          alert("That file didn't contain any memories.");
-          return;
-        }
-        const mode = entries.length
-          ? confirm(
-              "Import " + incoming.length + " memories.\n\n" +
-              "OK = merge with what you already have\n" +
-              "Cancel = replace everything"
-            )
-          : true;
-        if (mode) {
-          entries = entries.concat(incoming);
-        } else {
-          entries = incoming;
-          if (data.coverTitle) el.coverTitle.textContent = data.coverTitle;
-          if (data.coverSub) el.coverSub.textContent = data.coverSub;
-        }
-        save();
-        render();
+        incoming = Array.isArray(data.entries) ? data.entries : [];
       } catch (e) {
         alert("Sorry, that file couldn't be read as a Memory Lane album.");
-        console.error(e);
+        return;
+      }
+      if (!incoming.length) {
+        alert("That file didn't contain any memories.");
+        return;
+      }
+      const where = CLOUD ? "the shared album" : "this device";
+      if (!confirm(`Add ${incoming.length} memories from this file to ${where}?`)) return;
+
+      el.importBtn.disabled = true;
+      const prev = el.importBtn.textContent;
+      el.importBtn.textContent = "Importing…";
+      try {
+        for (const en of incoming) {
+          const srcPhotos = Array.isArray(en.photos) ? en.photos : [];
+          const photos = [];
+          for (const dataURL of srcPhotos) photos.push(await backend.uploadPhoto(dataURL));
+          await backend.createEntry({
+            title: en.title || "", author: en.author || "",
+            memory: en.memory || "", photos,
+          });
+        }
+        await reload();
+      } catch (err) {
+        alert("Import stopped early: " + err.message);
+        console.error(err);
+      } finally {
+        el.importBtn.disabled = false;
+        el.importBtn.textContent = prev;
       }
     };
     reader.readAsText(file);
@@ -482,10 +678,29 @@
   /* ===================================================================
      Wire up events
      =================================================================== */
-  function init() {
-    load();
+  function saveCover() {
+    backend.saveSettings({
+      coverTitle: el.coverTitle.textContent.trim(),
+      coverSub: el.coverSub.textContent.trim(),
+    });
+  }
+
+  function updateModeBadge() {
+    if (!el.modeBadge) return;
+    if (CLOUD) {
+      el.modeBadge.textContent = "☁ Shared album";
+      el.modeBadge.title = "Everyone who opens this site shares one album.";
+    } else {
+      el.modeBadge.textContent = "🔒 This device";
+      el.modeBadge.title =
+        "No backend detected — memories are saved privately in this browser. " +
+        "Deploy with the serverless backend to share an album.";
+    }
+    el.modeBadge.dataset.mode = CLOUD ? "cloud" : "local";
+  }
+
+  async function init() {
     buildCoverArt();
-    render();
 
     el.addBtn.addEventListener("click", () => openDialog(null));
     el.printBtn.addEventListener("click", () => window.print());
@@ -502,14 +717,18 @@
     el.dialog.addEventListener("cancel", closeDialog);
 
     // Save editable cover text when the user clicks away
-    el.coverTitle.addEventListener("blur", save);
-    el.coverSub.addEventListener("blur", save);
+    el.coverTitle.addEventListener("blur", saveCover);
+    el.coverSub.addEventListener("blur", saveCover);
     // Keep contenteditable plain-text only
     [el.coverTitle, el.coverSub].forEach((node) => {
       node.addEventListener("keydown", (e) => {
         if (e.key === "Enter") { e.preventDefault(); node.blur(); }
       });
     });
+
+    backend = await detectBackend();
+    updateModeBadge();
+    await reload();
   }
 
   document.addEventListener("DOMContentLoaded", init);

@@ -1,0 +1,17 @@
+# Netlify config for Memory Lane.
+# The static site is served from the repo root; the serverless API lives in
+# netlify/functions and is routed via each function's `config.path`.
+
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+# Optional: uncomment to require a shared passcode for uploads, and/or an
+# owner token for deletes. Better to set these in the Netlify UI
+# (Site settings → Environment variables) so they aren't committed.
+# [build.environment]
+#   ALBUM_PASSCODE = "change-me"
+#   ADMIN_TOKEN = "owner-only-secret"

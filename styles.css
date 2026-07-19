@@ -63,6 +63,30 @@ html, body {
   background: var(--red);
   box-shadow: 0 0 10px var(--red-glow), 0 0 22px var(--red);
 }
+.mode-badge {
+  font-family: system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: #dff2cf;
+  border: 1px solid rgba(164, 255, 42, 0.3);
+  background: rgba(164, 255, 42, 0.08);
+  white-space: nowrap;
+  cursor: default;
+}
+.mode-badge[data-mode="cloud"] {
+  color: #d7ffb0;
+  border-color: rgba(164, 255, 42, 0.55);
+  background: rgba(164, 255, 42, 0.16);
+}
+.mode-badge[data-mode="local"] {
+  color: #ffd7db;
+  border-color: rgba(255, 36, 56, 0.45);
+  background: rgba(255, 36, 56, 0.12);
+}
+.mode-badge:empty { display: none; }
 .toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .btn {
