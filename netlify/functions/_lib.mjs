@@ -39,7 +39,7 @@ export function normalizeEntry(b) {
     author: String(b?.author || "").slice(0, 80),
     memory: String(b?.memory || "").slice(0, 4000),
     photos: Array.isArray(b?.photos)
-      ? b.photos.filter((x) => typeof x === "string").slice(0, 30)
+      ? b.photos.filter((x) => typeof x === "string").slice(0, 200)
       : [],
   };
 }

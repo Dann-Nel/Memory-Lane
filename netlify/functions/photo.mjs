@@ -18,7 +18,13 @@ export default async (req, context) => {
     return new Response(res.data, {
       headers: {
         "content-type": contentType,
+        // Browser cache…
         "cache-control": "public, max-age=31536000, immutable",
+        // …and Netlify's edge CDN, kept across deploys. Photo ids never
+        // change, so each image is served from the CDN after the first
+        // fetch instead of re-invoking this function — keeps invocations
+        // low even with lots of images and viewers.
+        "netlify-cdn-cache-control": "public, max-age=31536000, immutable, durable",
       },
     });
   }

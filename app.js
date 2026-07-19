@@ -22,7 +22,17 @@
   const PASS_KEY = "memoryLane.passcode";
   const API = "/api";
   const MAX_DIMENSION = 1600;   // downscale big photos so storage doesn't overflow
-  const JPEG_QUALITY = 0.82;
+  const ENCODE_QUALITY = 0.82;
+  // Prefer WebP (smaller files → more photos fit, faster loads); fall back to
+  // JPEG where the browser can't encode WebP.
+  let ENCODE_TYPE = "image/jpeg";
+  try {
+    const probe = document.createElement("canvas");
+    probe.width = probe.height = 1;
+    if (probe.toDataURL("image/webp").indexOf("data:image/webp") === 0) {
+      ENCODE_TYPE = "image/webp";
+    }
+  } catch (e) { /* stick with JPEG */ }
 
   /* ---------------- State ---------------- */
   let entries = [];          // [{ id, title, author, memory, date, photos:[ref] }]
@@ -246,7 +256,7 @@
           ctx.fillStyle = "#ffffff";
           ctx.fillRect(0, 0, width, height);
           ctx.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL("image/jpeg", JPEG_QUALITY));
+          resolve(canvas.toDataURL(ENCODE_TYPE, ENCODE_QUALITY));
         };
         img.src = reader.result;
       };
