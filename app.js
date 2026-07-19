@@ -316,56 +316,95 @@
   }
 
   /* ===================================================================
-     Circuit-board cover art (generated so it's rich & unique)
+     Cover art — fairy dust, firework bursts and castle battlements.
+     Uses a fixed seed so the magic looks composed, not random-each-load.
      =================================================================== */
-  function buildCircuit() {
-    const g = document.querySelector(".traces");
-    if (!g) return;
-    const W = 800, H = 1120;
-    const NS = "http://www.w3.org/2000/svg";
-    const rand = (a, b) => a + Math.random() * (b - a);
-    const snap = (v, step) => Math.round(v / step) * step;
-    const step = 40;
+  const NS = "http://www.w3.org/2000/svg";
 
-    // A set of orthogonal "traces" that turn at right angles, like PCB routing
-    const traceCount = 26;
-    for (let i = 0; i < traceCount; i++) {
-      let x = snap(rand(20, W - 20), step);
-      let y = snap(rand(20, H - 20), step);
-      let d = `M ${x} ${y}`;
-      const segments = Math.floor(rand(2, 6));
-      let horizontal = Math.random() > 0.5;
-      for (let s = 0; s < segments; s++) {
-        const len = snap(rand(60, 220), step);
-        if (horizontal) x += Math.random() > 0.5 ? len : -len;
-        else y += Math.random() > 0.5 ? len : -len;
-        x = Math.max(10, Math.min(W - 10, x));
-        y = Math.max(10, Math.min(H - 10, y));
-        d += ` L ${x} ${y}`;
-        horizontal = !horizontal;
+  function seeded(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function svg(tag, attrs) {
+    const node = document.createElementNS(NS, tag);
+    for (const k in attrs) node.setAttribute(k, attrs[k]);
+    return node;
+  }
+
+  function buildCoverArt() {
+    const rng = seeded(20220711);
+
+    // --- castle battlements (crenellations) along the curtain wall ---
+    const merlons = document.getElementById("merlons");
+    if (merlons) {
+      for (let x = 124; x <= 664; x += 32) {
+        merlons.appendChild(svg("rect", {
+          class: "stone", x: x, y: 368, width: 16, height: 15,
+        }));
       }
-      const path = document.createElementNS(NS, "path");
-      path.setAttribute("d", d);
-      path.style.animationDelay = (Math.random() * 3).toFixed(2) + "s";
-      g.appendChild(path);
-
-      // solder node at the end of the trace
-      const node = document.createElementNS(NS, "circle");
-      node.setAttribute("cx", x);
-      node.setAttribute("cy", y);
-      node.setAttribute("r", rand(2.5, 5).toFixed(1));
-      node.style.animationDelay = (Math.random() * 3).toFixed(2) + "s";
-      g.appendChild(node);
     }
 
-    // A few IC "pads" (rings) scattered around
-    for (let i = 0; i < 10; i++) {
-      const ring = document.createElementNS(NS, "circle");
-      ring.setAttribute("class", "pad");
-      ring.setAttribute("cx", snap(rand(30, W - 30), step));
-      ring.setAttribute("cy", snap(rand(30, H - 30), step));
-      ring.setAttribute("r", rand(5, 9).toFixed(1));
-      g.appendChild(ring);
+    // --- fairy-dust sparkles across the sky (kept clear of the castle) ---
+    const stars = document.getElementById("starLayer");
+    if (stars) {
+      const starPath =
+        "M0,-9 L2.3,-2.3 L9,0 L2.3,2.3 L0,9 L-2.3,2.3 L-9,0 L-2.3,-2.3 Z";
+      let placed = 0, guard = 0;
+      while (placed < 30 && guard++ < 400) {
+        const x = 30 + rng() * 740;
+        const y = 30 + rng() * 640;
+        // leave a margin around the central title and the castle base
+        if (y > 380 && y < 560 && x > 150 && x < 650) continue;
+        const s = 0.5 + rng() * 0.85;
+        const g = svg("g", { transform: `translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${s.toFixed(2)})` });
+        const star = svg("path", { class: "spark", d: starPath });
+        star.style.animationDelay = (rng() * 2.6).toFixed(2) + "s";
+        g.appendChild(star);
+        stars.appendChild(g);
+        placed++;
+      }
+    }
+
+    // --- firework bursts: the red glowing lines, now bursting in the sky ---
+    const fw = document.getElementById("fwLayer");
+    if (fw) {
+      const bursts = [
+        { x: 176, y: 118, n: 12, r: 64 },
+        { x: 628, y: 150, n: 12, r: 54 },
+        { x: 402, y: 66,  n: 14, r: 46 },
+        { x: 286, y: 214, n: 10, r: 34 },
+        { x: 540, y: 236, n: 10, r: 38 },
+      ];
+      bursts.forEach((b, bi) => {
+        const g = svg("g", {});
+        for (let k = 0; k < b.n; k++) {
+          const ang = (k / b.n) * Math.PI * 2;
+          const inner = b.r * 0.28;
+          const x1 = b.x + Math.cos(ang) * inner;
+          const y1 = b.y + Math.sin(ang) * inner;
+          const x2 = b.x + Math.cos(ang) * b.r;
+          const y2 = b.y + Math.sin(ang) * b.r;
+          const line = svg("path", {
+            class: "fw-line",
+            d: `M${x1.toFixed(1)},${y1.toFixed(1)} L${x2.toFixed(1)},${y2.toFixed(1)}`,
+          });
+          line.style.animationDelay = (bi * 0.4).toFixed(2) + "s";
+          g.appendChild(line);
+          const dot = svg("circle", {
+            class: "fw-dot", cx: x2.toFixed(1), cy: y2.toFixed(1), r: 2,
+          });
+          dot.style.animationDelay = (bi * 0.4).toFixed(2) + "s";
+          g.appendChild(dot);
+        }
+        g.appendChild(svg("circle", { class: "fw-core", cx: b.x, cy: b.y, r: 3 }));
+        fw.appendChild(g);
+      });
     }
   }
 
@@ -374,7 +413,7 @@
      =================================================================== */
   function init() {
     load();
-    buildCircuit();
+    buildCoverArt();
     render();
 
     el.addBtn.addEventListener("click", () => openDialog(null));
