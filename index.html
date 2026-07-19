@@ -7,7 +7,7 @@
   <meta name="description" content="A printable photo album where friends can add pictures and the memories behind them." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Cinzel:wght@500;600&family=Cormorant+Garamond:ital@0;1&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -35,119 +35,55 @@
     <section class="page cover" id="cover">
       <svg class="cover-art" viewBox="0 0 800 1120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
-          <radialGradient id="sky" cx="50%" cy="4%" r="118%">
-            <stop offset="0%"  stop-color="#e6ff92" />
-            <stop offset="32%" stop-color="#a4ff2a" />
-            <stop offset="70%" stop-color="#77dd0e" />
-            <stop offset="100%" stop-color="#4a9905" />
+          <radialGradient id="bg" cx="50%" cy="62%" r="90%">
+            <stop offset="0%"  stop-color="#0c2410" />
+            <stop offset="45%" stop-color="#071710" />
+            <stop offset="100%" stop-color="#02070a" />
           </radialGradient>
-          <radialGradient id="moon" cx="50%" cy="50%" r="50%">
-            <stop offset="0%"  stop-color="#fdffe8" stop-opacity="0.95" />
-            <stop offset="42%" stop-color="#ecffb2" stop-opacity="0.45" />
-            <stop offset="100%" stop-color="#ecffb2" stop-opacity="0" />
-          </radialGradient>
-          <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%"  stop-color="#164a2b" />
-            <stop offset="100%" stop-color="#05170c" />
+          <linearGradient id="horizonGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%"  stop-color="#a4ff2a" stop-opacity="0" />
+            <stop offset="100%" stop-color="#a4ff2a" stop-opacity="0.28" />
           </linearGradient>
-          <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%"  stop-color="#0d3019" />
-            <stop offset="100%" stop-color="#04150a" />
-          </linearGradient>
-          <filter id="redGlow" x="-70%" y="-70%" width="240%" height="240%">
-            <feGaussianBlur stdDeviation="3" result="b" />
-            <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+          <filter id="glowRed" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="2.4" result="b" />
+            <feMerge><feMergeNode in="b" /><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
           </filter>
-          <filter id="goldGlow" x="-140%" y="-140%" width="380%" height="380%">
-            <feGaussianBlur stdDeviation="2" result="b" />
-            <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+          <filter id="glowLime" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="2.2" result="b" />
+            <feMerge><feMergeNode in="b" /><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
           </filter>
-          <filter id="castleGlow" x="-30%" y="-30%" width="160%" height="160%">
-            <feDropShadow dx="0" dy="0" stdDeviation="7" flood-color="#ff2438" flood-opacity="0.55" />
+          <filter id="bloom" x="-50%" y="-400%" width="200%" height="900%">
+            <feGaussianBlur stdDeviation="9" />
           </filter>
         </defs>
 
-        <rect x="0" y="0" width="800" height="1120" fill="url(#sky)" />
-        <circle cx="400" cy="600" r="230" fill="url(#moon)" />
+        <rect x="0" y="0" width="800" height="1120" fill="url(#bg)" />
 
-        <g id="starLayer" class="anim"></g>
-        <g id="fwLayer" class="anim"></g>
+        <!-- glow haze rising off the grid horizon -->
+        <rect x="0" y="470" width="800" height="220" fill="url(#horizonGrad)" />
 
-        <!-- rolling hills the castle sits on -->
-        <path d="M0,1012 Q210,946 430,1000 T800,996 L800,1120 L0,1120 Z" fill="url(#ground)" />
+        <g id="gridLayer" class="anim"></g>       <!-- neon perspective grid -->
+        <g id="trailLayer" class="anim"></g>      <!-- light-cycle ribbons -->
+        <g id="circuitLayer" class="anim"></g>    <!-- red circuitry + data pulses -->
 
-        <!-- ===== hand-built fairytale castle (silhouette + rim glow) ===== -->
-        <g class="castle" filter="url(#castleGlow)" transform="translate(0,600)">
-          <!-- curtain wall -->
-          <rect class="stone" x="120" y="380" width="560" height="102" />
-          <g id="merlons"></g>
-
-          <!-- outer towers -->
-          <rect class="stone" x="133" y="300" width="54" height="182" />
-          <polygon class="roof" points="124,301 160,228 196,301" />
-          <rect class="stone" x="613" y="300" width="54" height="182" />
-          <polygon class="roof" points="604,301 640,228 676,301" />
-
-          <!-- mid towers -->
-          <rect class="stone" x="214" y="250" width="48" height="232" />
-          <polygon class="roof" points="206,251 238,174 270,251" />
-          <rect class="stone" x="538" y="250" width="48" height="232" />
-          <polygon class="roof" points="530,251 562,174 594,251" />
-
-          <!-- keep towers -->
-          <rect class="stone" x="292" y="200" width="60" height="282" />
-          <polygon class="roof" points="284,201 322,112 360,201" />
-          <rect class="stone" x="448" y="200" width="60" height="282" />
-          <polygon class="roof" points="440,201 478,112 516,201" />
-
-          <!-- grand central tower -->
-          <rect class="stone" x="358" y="150" width="84" height="332" />
-          <polygon class="roof" points="348,151 400,-34 452,151" />
-
-          <!-- gatehouse -->
-          <rect class="stone" x="360" y="330" width="80" height="152" />
-          <path class="gate" d="M372,482 L372,440 A28,28 0 0 1 428,440 L428,482 Z" />
-
-          <!-- lit windows -->
-          <g class="windows">
-            <rect x="393" y="250" width="14" height="28" rx="7" />
-            <circle cx="400" cy="404" r="9" />
-            <rect x="311" y="300" width="12" height="24" rx="6" />
-            <rect x="477" y="300" width="12" height="24" rx="6" />
-            <rect x="232" y="336" width="11" height="20" rx="5" />
-            <rect x="556" y="336" width="11" height="20" rx="5" />
-            <rect x="154" y="360" width="10" height="18" rx="5" />
-            <rect x="636" y="360" width="10" height="18" rx="5" />
-          </g>
-
-          <!-- pennants -->
-          <g class="flags">
-            <line x1="400" y1="-34" x2="400" y2="-66" />
-            <path class="pennant" d="M400,-62 L434,-53 L400,-44 Z" />
-            <line x1="322" y1="112" x2="322" y2="84" />
-            <path class="pennant" d="M322,108 L294,100 L322,92 Z" />
-            <line x1="478" y1="112" x2="478" y2="84" />
-            <path class="pennant" d="M478,108 L506,100 L478,92 Z" />
-            <line x1="238" y1="174" x2="238" y2="150" />
-            <path class="pennant" d="M238,170 L214,163 L238,156 Z" />
-            <line x1="562" y1="174" x2="562" y2="150" />
-            <path class="pennant" d="M562,170 L586,163 L562,156 Z" />
-          </g>
+        <!-- Tron UI frame -->
+        <g class="frame">
+          <rect x="24" y="24" width="752" height="1072" rx="4" />
+          <path class="bracket" d="M24,84 L24,40 A16,16 0 0 1 40,24 L96,24" />
+          <path class="bracket" d="M704,24 L760,24 A16,16 0 0 1 776,40 L776,84" />
+          <path class="bracket" d="M776,1036 L776,1080 A16,16 0 0 1 760,1096 L704,1096" />
+          <path class="bracket" d="M96,1096 L40,1096 A16,16 0 0 1 24,1080 L24,1036" />
         </g>
       </svg>
 
       <div class="cover-content">
-        <p class="cover-kicker">A Magical Collection of</p>
+        <p class="cover-kicker">&#9656; A Digital Collection Of &#9666;</p>
         <h1 class="cover-title" id="coverTitle" contenteditable="true" spellcheck="false">Memory Lane</h1>
-        <svg class="swoosh" viewBox="0 0 440 72" aria-hidden="true">
-          <circle class="swoosh-dot" cx="26" cy="48" r="3.2" />
-          <path class="swoosh-line" d="M30,46 C140,14 300,14 396,36" />
-          <path class="swoosh-star" d="M410,18 l5.5,14 14,5.5 -14,5.5 -5.5,14 -5.5,-14 -14,-5.5 14,-5.5 z" />
-        </svg>
+        <div class="cover-rule"><span></span><i>&#9670;</i><span></span></div>
         <p class="cover-sub" id="coverSub" contenteditable="true" spellcheck="false">Friends, pictures &amp; the stories behind them</p>
       </div>
 
-      <div class="ribbon"><span>Since 2022</span></div>
+      <div class="techplate"><span>Since 2022</span></div>
       <p class="cover-hint no-print">Tip: the title and subtitle above are editable — just click and type.</p>
     </section>
 

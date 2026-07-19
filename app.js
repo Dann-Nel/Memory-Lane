@@ -337,75 +337,146 @@
     return node;
   }
 
+  const HORIZON = 690;      // y of the grid horizon line
+  const VANISH = 400;       // x of the vanishing point
+  const BOTTOM = 1120;
+
+  // A point on grid vertical line `bx` (its x at the bottom edge), depth s∈[0..1]
+  function gridPt(bx, s) {
+    return {
+      x: VANISH + (bx - VANISH) * s,
+      y: HORIZON + (BOTTOM - HORIZON) * s,
+    };
+  }
+
   function buildCoverArt() {
     const rng = seeded(20220711);
+    buildGrid();
+    buildTrails();
+    buildCircuits(rng);
+  }
 
-    // --- castle battlements (crenellations) along the curtain wall ---
-    const merlons = document.getElementById("merlons");
-    if (merlons) {
-      for (let x = 124; x <= 664; x += 32) {
-        merlons.appendChild(svg("rect", {
-          class: "stone", x: x, y: 368, width: 16, height: 15,
+  /* --- Tron perspective floor --- */
+  function buildGrid() {
+    const layer = document.getElementById("gridLayer");
+    if (!layer) return;
+
+    // horizontal lines, bunched near the horizon (perspective)
+    const rows = 15;
+    for (let i = 1; i <= rows; i++) {
+      const t = i / rows;
+      const y = HORIZON + (BOTTOM - HORIZON) * Math.pow(t, 1.9);
+      const line = svg("line", { class: "grid-line", x1: 0, y1: y, x2: 800, y2: y });
+      line.setAttribute("opacity", (0.22 + 0.65 * t).toFixed(2));
+      layer.appendChild(line);
+    }
+    // vertical lines fanning out from the vanishing point
+    const cols = 22;
+    for (let k = 0; k <= cols; k++) {
+      const bx = -360 + (1520 / cols) * k;
+      const line = svg("line", { class: "grid-line", x1: VANISH, y1: HORIZON, x2: bx, y2: BOTTOM });
+      line.setAttribute("opacity", "0.4");
+      layer.appendChild(line);
+    }
+    // the glowing horizon itself
+    layer.appendChild(svg("line", { class: "horizon", x1: 40, y1: HORIZON, x2: 760, y2: HORIZON }));
+    layer.appendChild(svg("line", { class: "horizon-core", x1: 40, y1: HORIZON, x2: 760, y2: HORIZON }));
+  }
+
+  /* --- red light-cycle ribbons racing across the grid --- */
+  function buildTrails() {
+    const layer = document.getElementById("trailLayer");
+    if (!layer) return;
+    // each ribbon runs "into" the screen along a vertical line, then turns
+    const specs = [
+      { bx: 150, turn: -150, s0: 0.98, s1: 0.46 },
+      { bx: 650, turn: 150,  s0: 0.9,  s1: 0.4 },
+    ];
+    specs.forEach((sp) => {
+      const a = gridPt(sp.bx, sp.s0);
+      const b = gridPt(sp.bx, sp.s1);
+      const c = { x: b.x + sp.turn, y: b.y };
+      layer.appendChild(svg("path", {
+        class: "trail",
+        d: `M${a.x.toFixed(1)},${a.y.toFixed(1)} L${b.x.toFixed(1)},${b.y.toFixed(1)} L${c.x.toFixed(1)},${c.y.toFixed(1)}`,
+      }));
+      layer.appendChild(svg("circle", { class: "trail-head", cx: c.x.toFixed(1), cy: c.y.toFixed(1), r: 3.5 }));
+    });
+  }
+
+  /* --- glowing red circuitry with travelling data pulses --- */
+  function buildCircuits(rng) {
+    const layer = document.getElementById("circuitLayer");
+    if (!layer) return;
+
+    // Right-angle routes authored on the left half, then mirrored for symmetry.
+    const leftRoutes = [
+      [[24, 150], [24, 250], [150, 250], [150, 330]],
+      [[0, 330], [110, 330], [110, 150], [250, 150]],
+      [[40, 470], [40, 600], [190, 600]],
+      [[0, 650], [150, 650], [150, 510], [280, 510]],
+      [[90, 90], [300, 90], [300, 190]],
+      [[210, 300], [210, 410], [340, 410]],
+      [[130, 560], [130, 470], [60, 470]],
+      [[250, 220], [250, 300]],
+      [[60, 410], [60, 300], [110, 300]],
+    ];
+    const centreRoutes = [
+      [[400, 58], [400, 116]],
+      [[336, 132], [464, 132]],
+    ];
+
+    const mirror = (route) => route.map(([x, y]) => [800 - x, y]);
+    const routes = leftRoutes.concat(leftRoutes.map(mirror), centreRoutes);
+
+    const toPath = (pts) =>
+      pts.map((p, i) => (i ? "L" : "M") + p[0] + "," + p[1]).join(" ");
+
+    routes.forEach((pts, i) => {
+      const d = toPath(pts);
+      layer.appendChild(svg("path", { class: "trace", d: d }));
+
+      const pulse = svg("path", { class: "pulse", d: d, pathLength: 400 });
+      pulse.style.animationDelay = (-rng() * 3.2).toFixed(2) + "s";
+      pulse.style.animationDuration = (2.6 + rng() * 1.4).toFixed(2) + "s";
+      layer.appendChild(pulse);
+
+      // solder pads at both ends of the route
+      [pts[0], pts[pts.length - 1]].forEach((p) => {
+        layer.appendChild(svg("rect", {
+          class: "pad", x: p[0] - 6, y: p[1] - 6, width: 12, height: 12, rx: 3,
         }));
-      }
-    }
-
-    // --- fairy-dust sparkles across the sky (kept clear of the castle) ---
-    const stars = document.getElementById("starLayer");
-    if (stars) {
-      const starPath =
-        "M0,-9 L2.3,-2.3 L9,0 L2.3,2.3 L0,9 L-2.3,2.3 L-9,0 L-2.3,-2.3 Z";
-      let placed = 0, guard = 0;
-      while (placed < 30 && guard++ < 400) {
-        const x = 30 + rng() * 740;
-        const y = 30 + rng() * 640;
-        // leave a margin around the central title and the castle base
-        if (y > 380 && y < 560 && x > 150 && x < 650) continue;
-        const s = 0.5 + rng() * 0.85;
-        const g = svg("g", { transform: `translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${s.toFixed(2)})` });
-        const star = svg("path", { class: "spark", d: starPath });
-        star.style.animationDelay = (rng() * 2.6).toFixed(2) + "s";
-        g.appendChild(star);
-        stars.appendChild(g);
-        placed++;
-      }
-    }
-
-    // --- firework bursts: the red glowing lines, now bursting in the sky ---
-    const fw = document.getElementById("fwLayer");
-    if (fw) {
-      const bursts = [
-        { x: 176, y: 118, n: 12, r: 64 },
-        { x: 628, y: 150, n: 12, r: 54 },
-        { x: 402, y: 66,  n: 14, r: 46 },
-        { x: 286, y: 214, n: 10, r: 34 },
-        { x: 540, y: 236, n: 10, r: 38 },
-      ];
-      bursts.forEach((b, bi) => {
-        const g = svg("g", {});
-        for (let k = 0; k < b.n; k++) {
-          const ang = (k / b.n) * Math.PI * 2;
-          const inner = b.r * 0.28;
-          const x1 = b.x + Math.cos(ang) * inner;
-          const y1 = b.y + Math.sin(ang) * inner;
-          const x2 = b.x + Math.cos(ang) * b.r;
-          const y2 = b.y + Math.sin(ang) * b.r;
-          const line = svg("path", {
-            class: "fw-line",
-            d: `M${x1.toFixed(1)},${y1.toFixed(1)} L${x2.toFixed(1)},${y2.toFixed(1)}`,
-          });
-          line.style.animationDelay = (bi * 0.4).toFixed(2) + "s";
-          g.appendChild(line);
-          const dot = svg("circle", {
-            class: "fw-dot", cx: x2.toFixed(1), cy: y2.toFixed(1), r: 2,
-          });
-          dot.style.animationDelay = (bi * 0.4).toFixed(2) + "s";
-          g.appendChild(dot);
-        }
-        g.appendChild(svg("circle", { class: "fw-core", cx: b.x, cy: b.y, r: 3 }));
-        fw.appendChild(g);
+        layer.appendChild(svg("circle", { class: "pad-core", cx: p[0], cy: p[1], r: 2.4 }));
       });
+    });
+
+    // a few IC "chips" with pins, mirrored for balance
+    [[200, 180], [600, 180], [400, 620]].forEach((c) => addChip(layer, c[0], c[1]));
+
+    // scattered vias
+    [[400, 116], [24, 150], [776, 150], [340, 410], [460, 410]].forEach((p) =>
+      layer.appendChild(svg("circle", { class: "via", cx: p[0], cy: p[1], r: 3 }))
+    );
+  }
+
+  function addChip(layer, cx, cy) {
+    const w = 64, h = 34, pins = 4;
+    const g = svg("g", {});
+    g.appendChild(svg("rect", {
+      class: "chip", x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: 4,
+    }));
+    for (let i = 0; i < pins; i++) {
+      const py = cy - h / 2 + (h / (pins + 1)) * (i + 1);
+      g.appendChild(svg("line", {
+        class: "chip-pin", x1: cx - w / 2 - 8, y1: py, x2: cx - w / 2, y2: py,
+      }));
+      g.appendChild(svg("line", {
+        class: "chip-pin", x1: cx + w / 2, y1: py, x2: cx + w / 2 + 8, y2: py,
+      }));
     }
+    // orientation dot
+    g.appendChild(svg("circle", { class: "pad-core", cx: cx - w / 2 + 8, cy: cy - h / 2 + 8, r: 2.4 }));
+    layer.appendChild(g);
   }
 
   /* ===================================================================

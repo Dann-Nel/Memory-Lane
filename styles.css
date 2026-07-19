@@ -106,15 +106,15 @@ html, body {
   break-inside: avoid;
 }
 
-/* ---------------- COVER (storybook / theme-park) ---------------- */
+/* ---------------- COVER (Tron / grid + circuitry) ---------------- */
 .cover {
-  color: #14260a;
+  color: #d8ffb0;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
   align-items: center;
   text-align: center;
-  background: #a4ff2a;
+  background: #04100a;
 }
 .cover-art {
   position: absolute;
@@ -125,145 +125,172 @@ html, body {
   z-index: 1;
 }
 
-/* castle art */
-.castle .stone { fill: url(#stone); }
-.castle .roof  { fill: #071d0e; }
-.castle .gate  { fill: #03110a; }
-.castle .windows rect,
-.castle .windows circle {
-  fill: #ffdd7a;
-  filter: url(#goldGlow);
-  animation: emberGlow 4s ease-in-out infinite;
-}
-.castle .flags line {
-  stroke: #071d0e;
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-.castle .flags .pennant {
-  fill: var(--red);
-  filter: url(#redGlow);
-}
-
-/* sparkles (fairy dust) */
-.spark {
-  fill: #fff6d5;
-  filter: url(#goldGlow);
-  animation: twinkle 2.6s ease-in-out infinite;
-}
-/* firework bursts — the red glowing lines, reimagined */
-.fw-line {
-  stroke: var(--red);
-  stroke-width: 2.3;
-  stroke-linecap: round;
+/* neon perspective grid */
+.grid-line {
+  stroke: var(--lime);
+  stroke-width: 1.3;
   fill: none;
-  filter: url(#redGlow);
-  animation: twinkle 3.1s ease-in-out infinite;
+  filter: url(#glowLime);
 }
-.fw-dot {
-  fill: var(--red-glow);
-  filter: url(#redGlow);
-  animation: twinkle 3.1s ease-in-out infinite;
+.horizon {
+  stroke: var(--lime);
+  stroke-width: 3;
+  filter: url(#bloom);
 }
-.fw-core { fill: #ffe1e5; filter: url(#redGlow); }
+.horizon-core {
+  stroke: #eaffc0;
+  stroke-width: 1.4;
+}
 
-@keyframes twinkle {
-  0%, 100% { opacity: 0.35; }
-  50%      { opacity: 1; }
+/* light-cycle ribbons on the grid */
+.trail {
+  stroke: var(--red);
+  stroke-width: 3;
+  fill: none;
+  stroke-linejoin: round;
+  filter: url(#glowRed);
 }
-@keyframes emberGlow {
-  0%, 100% { opacity: 0.75; }
-  50%      { opacity: 1; }
+.trail-head { fill: #ffd6db; filter: url(#glowRed); }
+
+/* red circuitry */
+.trace {
+  stroke: #c11a28;
+  stroke-width: 2.3;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: url(#glowRed);
+}
+.pulse {
+  stroke: #ff6273;
+  stroke-width: 2.6;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 12 388;
+  filter: url(#glowRed);
+  animation: dashflow 3.2s linear infinite;
+}
+@keyframes dashflow { to { stroke-dashoffset: -400; } }
+
+.pad { fill: #0a1708; stroke: var(--red); stroke-width: 2; filter: url(#glowRed); }
+.pad-core { fill: #ff6273; filter: url(#glowRed); }
+.via { fill: var(--red); filter: url(#glowRed); }
+.chip { fill: #0a1a0c; stroke: var(--lime); stroke-width: 2; filter: url(#glowLime); }
+.chip-pin { stroke: var(--red); stroke-width: 2; filter: url(#glowRed); }
+
+/* Tron UI frame */
+.frame rect {
+  fill: none;
+  stroke: rgba(164, 255, 42, 0.5);
+  stroke-width: 1.4;
+  filter: url(#glowLime);
+}
+.frame .bracket {
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 3;
+  filter: url(#glowRed);
 }
 
 /* cover text */
 .cover-content {
   position: relative;
   z-index: 3;
-  padding: 15% 8% 0;
+  padding: 17% 7% 0;
   width: 100%;
 }
 .cover-kicker {
-  font-family: "Cinzel", serif;
+  font-family: "Share Tech Mono", monospace;
   text-transform: uppercase;
-  letter-spacing: 5px;
-  font-size: clamp(11px, 1.7vw, 15px);
-  font-weight: 600;
-  margin: 0 0 6px;
-  color: #16300c;
+  letter-spacing: 6px;
+  font-size: clamp(11px, 1.8vw, 15px);
+  margin: 0 0 16px;
+  color: var(--lime);
+  text-shadow: 0 0 10px rgba(164, 255, 42, 0.75);
 }
 .cover-title {
-  font-family: "Pacifico", "Segoe Script", cursive;
-  font-size: clamp(52px, 12vw, 118px);
-  line-height: 0.98;
+  font-family: "Orbitron", "Segoe UI", sans-serif;
+  text-transform: uppercase;
+  font-size: clamp(38px, 9vw, 90px);
+  line-height: 1.04;
+  letter-spacing: 0.06em;
   margin: 0;
-  font-weight: 400;
-  color: #fffef7;
+  font-weight: 800;
+  color: #eaffce;
   outline: none;
   text-shadow:
-    0 3px 0 #2c5210,
-    0 5px 14px rgba(20, 40, 8, 0.45),
-    0 0 22px rgba(255, 36, 56, 0.55),
-    0 0 46px rgba(255, 36, 56, 0.35);
+    0 0 4px #d7ff8f,
+    0 0 16px rgba(164, 255, 42, 0.85),
+    0 0 34px rgba(255, 36, 56, 0.6),
+    0 0 62px rgba(255, 36, 56, 0.4);
 }
 .cover-title:focus, .cover-sub:focus {
-  background: rgba(255, 255, 255, 0.18);
-  border-radius: 10px;
+  background: rgba(164, 255, 42, 0.1);
+  border-radius: 8px;
 }
-.swoosh {
-  display: block;
-  width: min(78%, 440px);
-  margin: 2px auto 0;
-  overflow: visible;
+.cover-rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: min(66%, 400px);
+  margin: 22px auto 0;
 }
-.swoosh-line {
-  fill: none;
-  stroke: var(--red);
-  stroke-width: 3;
-  stroke-linecap: round;
-  filter: url(#redGlow);
+.cover-rule span {
+  flex: 1;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--red));
+  box-shadow: 0 0 10px rgba(255, 36, 56, 0.7);
 }
-.swoosh-star, .swoosh-dot {
-  fill: var(--red);
-  filter: url(#redGlow);
+.cover-rule span:last-child {
+  background: linear-gradient(90deg, var(--red), transparent);
+}
+.cover-rule i {
+  font-style: normal;
+  color: var(--red);
+  font-size: 16px;
+  text-shadow: 0 0 12px var(--red), 0 0 22px var(--red);
 }
 .cover-sub {
-  font-family: "Cormorant Garamond", Georgia, serif;
-  font-size: clamp(18px, 3vw, 28px);
-  margin: 10px 0 0;
-  color: #1a330d;
-  font-style: italic;
-  font-weight: 500;
+  font-family: "Share Tech Mono", monospace;
+  font-size: clamp(14px, 2.4vw, 21px);
+  letter-spacing: 2px;
+  margin: 16px 0 0;
+  color: #bfe89a;
   outline: none;
+  text-shadow: 0 0 8px rgba(164, 255, 42, 0.4);
 }
 
-/* ribbon banner across the base */
-.ribbon {
+/* tech data-plate near the base */
+.techplate {
   position: absolute;
-  bottom: 8.5%;
+  bottom: 9%;
   left: 50%;
   transform: translateX(-50%);
   z-index: 3;
-  background: linear-gradient(180deg, #ff3346, #c60f20);
-  color: #fff4e6;
-  font-family: "Cinzel", serif;
-  font-weight: 600;
-  letter-spacing: 4px;
+  font-family: "Share Tech Mono", monospace;
+  letter-spacing: 7px;
   text-transform: uppercase;
   font-size: clamp(12px, 2vw, 17px);
-  padding: 9px 40px;
-  box-shadow: 0 6px 18px rgba(120, 0, 12, 0.5), 0 0 22px rgba(255, 36, 56, 0.45);
-  clip-path: polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%, 8% 50%);
+  color: #ff9aa4;
+  background: rgba(6, 16, 8, 0.72);
+  border: 1.5px solid var(--red);
+  box-shadow: 0 0 16px rgba(255, 36, 56, 0.55), inset 0 0 14px rgba(255, 36, 56, 0.22);
+  padding: 10px 34px 10px 41px;
+  text-shadow: 0 0 10px rgba(255, 36, 56, 0.8);
+  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px),
+                     calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
 }
-.ribbon span { display: inline-block; }
+.techplate span { display: inline-block; }
 .cover-hint {
   position: absolute;
   bottom: 12px;
   left: 0; right: 0;
   z-index: 3;
-  font-family: system-ui, sans-serif;
+  font-family: "Share Tech Mono", monospace;
   font-size: 11px;
-  color: rgba(10, 30, 6, 0.55);
+  color: rgba(164, 255, 42, 0.5);
 }
 
 /* ---------------- ENTRIES ---------------- */
@@ -511,12 +538,12 @@ html, body {
 
   /* Make sure the lime/red backgrounds actually print */
   .cover, .closing, .entry-head, .cover-title, .brand,
-  .cover-art, .ribbon, .closing-mark, .entry-photos img {
+  .cover-art, .techplate, .closing-mark, .entry-photos img {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
   .cover-title, .cover-sub { background: transparent !important; }
-  .anim *, .spark, .fw-line, .fw-dot, .castle .windows rect, .castle .windows circle {
+  .anim *, .pulse {
     animation: none !important;
     opacity: 1 !important;
   }
