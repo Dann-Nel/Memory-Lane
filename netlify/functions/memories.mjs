@@ -2,15 +2,43 @@
 // /api/memories/:id — update & delete
 import { getAlbum, json, checkPasscode, checkAdmin, normalizeEntry } from "./_lib.mjs";
 
+const INDEX_KEY = "index";
+
+// The index is a list of entry ids kept strongly consistent (read/written by
+// key). Netlify Blobs list() is only eventually consistent, so we union the
+// two: the index gives instant read-after-write, list() self-heals if a
+// concurrent write ever raced the index.
+async function readIndex(store) {
+  const idx = await store.get(INDEX_KEY, { type: "json" }).catch(() => null);
+  return Array.isArray(idx) ? idx : [];
+}
+async function addToIndex(store, id) {
+  const idx = await readIndex(store);
+  if (!idx.includes(id)) {
+    idx.push(id);
+    await store.setJSON(INDEX_KEY, idx);
+  }
+}
+async function removeFromIndex(store, id) {
+  const idx = await readIndex(store);
+  const next = idx.filter((x) => x !== id);
+  if (next.length !== idx.length) await store.setJSON(INDEX_KEY, next);
+}
+
 export default async (req, context) => {
   const store = getAlbum();
   const id = context.params?.id;
 
   // --- list every memory, oldest first (album timeline order) ---
   if (req.method === "GET") {
-    const { blobs } = await store.list({ prefix: "entry:" });
+    const ids = new Set(await readIndex(store));
+    try {
+      const { blobs } = await store.list({ prefix: "entry:" });
+      blobs.forEach((b) => ids.add(b.key.slice("entry:".length)));
+    } catch (e) { /* list is best-effort */ }
+
     const items = await Promise.all(
-      blobs.map((b) => store.get(b.key, { type: "json" }).catch(() => null))
+      [...ids].map((eid) => store.get(`entry:${eid}`, { type: "json" }).catch(() => null))
     );
     const entries = items
       .filter(Boolean)
@@ -32,6 +60,7 @@ export default async (req, context) => {
     entry.id = crypto.randomUUID();
     entry.date = new Date().toISOString();
     await store.setJSON(`entry:${entry.id}`, entry);
+    await addToIndex(store, entry.id);
     return json(entry, 201);
   }
 
@@ -72,6 +101,7 @@ export default async (req, context) => {
       );
       await store.delete(`entry:${id}`);
     }
+    await removeFromIndex(store, id);
     return json({ ok: true });
   }
 

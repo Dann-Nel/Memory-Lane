@@ -2,7 +2,9 @@
 import { getStore } from "@netlify/blobs";
 
 export const STORE_NAME = "memory-lane";
-export const getAlbum = () => getStore(STORE_NAME);
+// Strong consistency so a memory is visible the instant after it's written
+// (the default is eventual, which made new entries briefly disappear).
+export const getAlbum = () => getStore({ name: STORE_NAME, consistency: "strong" });
 
 export function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
