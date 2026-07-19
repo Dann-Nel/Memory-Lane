@@ -556,133 +556,64 @@
   }
 
   function buildCoverArt() {
-    const rng = seeded(20220711);
     buildGrid();
-    buildTrails();
-    buildCircuits(rng);
+    buildBus();
+    buildCornerNodes();
   }
 
-  /* --- Tron perspective floor --- */
+  /* --- Tron perspective floor: clean, restrained --- */
   function buildGrid() {
     const layer = document.getElementById("gridLayer");
     if (!layer) return;
 
-    // horizontal lines, bunched near the horizon (perspective)
-    const rows = 15;
+    // horizontal lines, gently bunched toward the horizon
+    const rows = 11;
     for (let i = 1; i <= rows; i++) {
       const t = i / rows;
-      const y = HORIZON + (BOTTOM - HORIZON) * Math.pow(t, 1.9);
-      const line = svg("line", { class: "grid-line", x1: 0, y1: y, x2: 800, y2: y });
-      line.setAttribute("opacity", (0.22 + 0.65 * t).toFixed(2));
+      const y = HORIZON + (BOTTOM - HORIZON) * Math.pow(t, 2.0);
+      const line = svg("line", { class: "grid-line", x1: 60, y1: y, x2: 740, y2: y });
+      line.setAttribute("opacity", (0.16 + 0.5 * t).toFixed(2));
       layer.appendChild(line);
     }
     // vertical lines fanning out from the vanishing point
-    const cols = 22;
+    const cols = 16;
     for (let k = 0; k <= cols; k++) {
-      const bx = -360 + (1520 / cols) * k;
+      const bx = -220 + (1240 / cols) * k;
       const line = svg("line", { class: "grid-line", x1: VANISH, y1: HORIZON, x2: bx, y2: BOTTOM });
-      line.setAttribute("opacity", "0.4");
+      line.setAttribute("opacity", "0.28");
       layer.appendChild(line);
     }
     // the glowing horizon itself
-    layer.appendChild(svg("line", { class: "horizon", x1: 40, y1: HORIZON, x2: 760, y2: HORIZON }));
-    layer.appendChild(svg("line", { class: "horizon-core", x1: 40, y1: HORIZON, x2: 760, y2: HORIZON }));
+    layer.appendChild(svg("line", { class: "horizon", x1: 90, y1: HORIZON, x2: 710, y2: HORIZON }));
+    layer.appendChild(svg("line", { class: "horizon-core", x1: 90, y1: HORIZON, x2: 710, y2: HORIZON }));
   }
 
-  /* --- red light-cycle ribbons racing across the grid --- */
-  function buildTrails() {
-    const layer = document.getElementById("trailLayer");
+  /* --- one deliberate full-width data-line dividing the open band --- */
+  function buildBus() {
+    const layer = document.getElementById("busLayer");
     if (!layer) return;
-    // each ribbon runs "into" the screen along a vertical line, then turns
-    const specs = [
-      { bx: 150, turn: -150, s0: 0.98, s1: 0.46 },
-      { bx: 650, turn: 150,  s0: 0.9,  s1: 0.4 },
-    ];
-    specs.forEach((sp) => {
-      const a = gridPt(sp.bx, sp.s0);
-      const b = gridPt(sp.bx, sp.s1);
-      const c = { x: b.x + sp.turn, y: b.y };
-      layer.appendChild(svg("path", {
-        class: "trail",
-        d: `M${a.x.toFixed(1)},${a.y.toFixed(1)} L${b.x.toFixed(1)},${b.y.toFixed(1)} L${c.x.toFixed(1)},${c.y.toFixed(1)}`,
-      }));
-      layer.appendChild(svg("circle", { class: "trail-head", cx: c.x.toFixed(1), cy: c.y.toFixed(1), r: 3.5 }));
+    const y = 600, x0 = 96, x1 = 704;
+    // a single clean line spanning the frame, with a soft fade at each end
+    layer.appendChild(svg("line", { class: "bus-line", x1: x0, y1: y, x2: x1, y2: y }));
+    // evenly spaced nodes seated on the line
+    const nodes = [x0, x0 + (x1 - x0) * 0.25, 400, x1 - (x1 - x0) * 0.25, x1];
+    nodes.forEach((x, i) => {
+      const isEnd = i === 0 || i === nodes.length - 1;
+      layer.appendChild(svg("circle", { class: "via", cx: x, cy: y, r: isEnd ? 2 : 3 }));
+      if (!isEnd) {
+        layer.appendChild(svg("rect", { class: "pad", x: x - 5, y: y - 5, width: 10, height: 10, rx: 2 }));
+        layer.appendChild(svg("circle", { class: "pad-core", cx: x, cy: y, r: 2 }));
+      }
     });
   }
 
-  /* --- glowing red circuitry with travelling data pulses --- */
-  function buildCircuits(rng) {
-    const layer = document.getElementById("circuitLayer");
+  /* --- small lime nodes seated inside the frame's corner brackets --- */
+  function buildCornerNodes() {
+    const layer = document.querySelector(".frame");
     if (!layer) return;
-
-    // Right-angle routes authored on the left half, then mirrored for symmetry.
-    const leftRoutes = [
-      [[24, 150], [24, 250], [150, 250], [150, 330]],
-      [[0, 330], [110, 330], [110, 150], [250, 150]],
-      [[40, 470], [40, 600], [190, 600]],
-      [[0, 650], [150, 650], [150, 510], [280, 510]],
-      [[90, 90], [300, 90], [300, 190]],
-      [[210, 300], [210, 410], [340, 410]],
-      [[130, 560], [130, 470], [60, 470]],
-      [[250, 220], [250, 300]],
-      [[60, 410], [60, 300], [110, 300]],
-    ];
-    const centreRoutes = [
-      [[400, 58], [400, 116]],
-      [[336, 132], [464, 132]],
-    ];
-
-    const mirror = (route) => route.map(([x, y]) => [800 - x, y]);
-    const routes = leftRoutes.concat(leftRoutes.map(mirror), centreRoutes);
-
-    const toPath = (pts) =>
-      pts.map((p, i) => (i ? "L" : "M") + p[0] + "," + p[1]).join(" ");
-
-    routes.forEach((pts, i) => {
-      const d = toPath(pts);
-      layer.appendChild(svg("path", { class: "trace", d: d }));
-
-      const pulse = svg("path", { class: "pulse", d: d, pathLength: 400 });
-      pulse.style.animationDelay = (-rng() * 3.2).toFixed(2) + "s";
-      pulse.style.animationDuration = (2.6 + rng() * 1.4).toFixed(2) + "s";
-      layer.appendChild(pulse);
-
-      // solder pads at both ends of the route
-      [pts[0], pts[pts.length - 1]].forEach((p) => {
-        layer.appendChild(svg("rect", {
-          class: "pad", x: p[0] - 6, y: p[1] - 6, width: 12, height: 12, rx: 3,
-        }));
-        layer.appendChild(svg("circle", { class: "pad-core", cx: p[0], cy: p[1], r: 2.4 }));
-      });
+    [[44, 44], [756, 44], [756, 1076], [44, 1076]].forEach(([x, y]) => {
+      layer.appendChild(svg("circle", { class: "frame-node", cx: x, cy: y, r: 3 }));
     });
-
-    // a few IC "chips" with pins, mirrored for balance
-    [[200, 180], [600, 180], [400, 620]].forEach((c) => addChip(layer, c[0], c[1]));
-
-    // scattered vias
-    [[400, 116], [24, 150], [776, 150], [340, 410], [460, 410]].forEach((p) =>
-      layer.appendChild(svg("circle", { class: "via", cx: p[0], cy: p[1], r: 3 }))
-    );
-  }
-
-  function addChip(layer, cx, cy) {
-    const w = 64, h = 34, pins = 4;
-    const g = svg("g", {});
-    g.appendChild(svg("rect", {
-      class: "chip", x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: 4,
-    }));
-    for (let i = 0; i < pins; i++) {
-      const py = cy - h / 2 + (h / (pins + 1)) * (i + 1);
-      g.appendChild(svg("line", {
-        class: "chip-pin", x1: cx - w / 2 - 8, y1: py, x2: cx - w / 2, y2: py,
-      }));
-      g.appendChild(svg("line", {
-        class: "chip-pin", x1: cx + w / 2, y1: py, x2: cx + w / 2 + 8, y2: py,
-      }));
-    }
-    // orientation dot
-    g.appendChild(svg("circle", { class: "pad-core", cx: cx - w / 2 + 8, cy: cy - h / 2 + 8, r: 2.4 }));
-    layer.appendChild(g);
   }
 
   /* ===================================================================

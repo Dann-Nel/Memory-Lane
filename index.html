@@ -46,26 +46,25 @@
             <stop offset="100%" stop-color="#a4ff2a" stop-opacity="0.28" />
           </linearGradient>
           <filter id="glowRed" x="-80%" y="-80%" width="260%" height="260%">
-            <feGaussianBlur stdDeviation="2.4" result="b" />
-            <feMerge><feMergeNode in="b" /><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+            <feGaussianBlur stdDeviation="1.8" result="b" />
+            <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
           </filter>
           <filter id="glowLime" x="-80%" y="-80%" width="260%" height="260%">
-            <feGaussianBlur stdDeviation="2.2" result="b" />
-            <feMerge><feMergeNode in="b" /><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+            <feGaussianBlur stdDeviation="1.6" result="b" />
+            <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
           </filter>
-          <filter id="bloom" x="-50%" y="-400%" width="200%" height="900%">
-            <feGaussianBlur stdDeviation="9" />
+          <filter id="bloom" x="-50%" y="-500%" width="200%" height="1100%">
+            <feGaussianBlur stdDeviation="7" />
           </filter>
         </defs>
 
         <rect x="0" y="0" width="800" height="1120" fill="url(#bg)" />
 
-        <!-- glow haze rising off the grid horizon -->
-        <rect x="0" y="470" width="800" height="220" fill="url(#horizonGrad)" />
+        <!-- soft glow rising off the grid horizon -->
+        <rect x="0" y="500" width="800" height="190" fill="url(#horizonGrad)" />
 
-        <g id="gridLayer" class="anim"></g>       <!-- neon perspective grid -->
-        <g id="trailLayer" class="anim"></g>      <!-- light-cycle ribbons -->
-        <g id="circuitLayer" class="anim"></g>    <!-- red circuitry + data pulses -->
+        <g id="gridLayer" class="anim"></g>   <!-- neon perspective grid -->
+        <g id="busLayer"></g>                 <!-- one tidy data-bus accent -->
 
         <!-- Tron UI frame -->
         <g class="frame">
@@ -78,7 +77,16 @@
       </svg>
 
       <div class="cover-content">
-        <p class="cover-kicker">&#9656; A Digital Collection Of &#9666;</p>
+        <svg class="emblem" viewBox="0 0 132 120" aria-hidden="true">
+          <line class="emblem-pin" x1="66" y1="6"  x2="66" y2="20" />
+          <line class="emblem-pin" x1="66" y1="100" x2="66" y2="114" />
+          <line class="emblem-pin" x1="18" y1="60" x2="32" y2="60" />
+          <line class="emblem-pin" x1="100" y1="60" x2="114" y2="60" />
+          <polygon class="emblem-hex" points="66,18 108,42 108,78 66,102 24,78 24,42" />
+          <polygon class="emblem-hex inner" points="66,36 92,51 92,69 66,84 40,69 40,51" />
+          <circle class="emblem-core" cx="66" cy="60" r="6" />
+        </svg>
+        <p class="cover-kicker">A Digital Collection Of</p>
         <h1 class="cover-title" id="coverTitle" contenteditable="true" spellcheck="false">Memory Lane</h1>
         <div class="cover-rule"><span></span><i>&#9670;</i><span></span></div>
         <p class="cover-sub" id="coverSub" contenteditable="true" spellcheck="false">Friends, pictures &amp; the stories behind them</p>
