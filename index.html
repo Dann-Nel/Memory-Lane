@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Memory Lane — A Photo Album</title>
+  <meta name="description" content="A printable photo album where friends can add pictures and the memories behind them." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ============ TOOLBAR (screen only) ============ -->
+  <header class="toolbar no-print" id="toolbar">
+    <div class="toolbar-inner">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>Memory Lane</span>
+      </div>
+      <div class="toolbar-actions">
+        <button id="addBtn" class="btn btn-primary" type="button">＋ Add memory</button>
+        <button id="printBtn" class="btn" type="button">🖨 Print / Save PDF</button>
+        <button id="exportBtn" class="btn" type="button">⭳ Export</button>
+        <button id="importBtn" class="btn" type="button">⭱ Import</button>
+        <input id="importFile" type="file" accept="application/json" hidden />
+      </div>
+    </div>
+  </header>
+
+  <!-- ============ THE ALBUM (this is what prints) ============ -->
+  <main class="album" id="album">
+
+    <!-- COVER -->
+    <section class="page cover" id="cover">
+      <div class="circuit-bg" aria-hidden="true">
+        <svg class="circuit-svg" viewBox="0 0 800 1120" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <filter id="redGlow" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="4" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          <g class="traces" filter="url(#redGlow)">
+            <!-- traces are injected by JS so we get many of them -->
+          </g>
+        </svg>
+      </div>
+
+      <div class="cover-content">
+        <p class="cover-kicker">A Printed Collection of</p>
+        <h1 class="cover-title" id="coverTitle" contenteditable="true" spellcheck="false">Memory Lane</h1>
+        <p class="cover-sub" id="coverSub" contenteditable="true" spellcheck="false">Friends, pictures &amp; the stories behind them</p>
+        <p class="cover-since">Since 2022</p>
+      </div>
+      <p class="cover-hint no-print">Tip: the title and subtitle above are editable — just click and type.</p>
+    </section>
+
+    <!-- ENTRIES get injected here -->
+    <div id="entries"></div>
+
+    <!-- EMPTY STATE (screen only) -->
+    <section class="empty-state no-print" id="emptyState">
+      <div class="empty-card">
+        <h2>No memories yet</h2>
+        <p>Click <strong>“＋ Add memory”</strong> to upload one or more pictures and write the story behind them. Everyone is welcome to add their favorite moments.</p>
+        <button class="btn btn-primary" type="button" onclick="document.getElementById('addBtn').click()">＋ Add your first memory</button>
+      </div>
+    </section>
+
+    <!-- CLOSING PAGE -->
+    <section class="page closing" id="closing">
+      <div class="closing-inner">
+        <div class="closing-mark" aria-hidden="true">♥</div>
+        <p class="closing-text">
+          If you have access to this book, I want to thank you for accepting me as a friend,
+          I know I suck at being a friend, I am sorry for the days I make things awkward or
+          say stuff i shouldn't but thank you for teaching me and allowing me to grow.
+          This photo album will be printed out and I just want to cherish the memories
+          i've made with you since 2022 and along the way.
+        </p>
+        <p class="closing-sign">— with gratitude</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ ADD / EDIT DIALOG ============ -->
+  <dialog id="entryDialog" class="dialog no-print">
+    <form method="dialog" id="entryForm">
+      <h2 id="dialogTitle">Add a memory</h2>
+
+      <label class="field">
+        <span>Pictures <small>(you can select several at once)</small></span>
+        <input id="photoInput" type="file" accept="image/*" multiple />
+      </label>
+
+      <div id="previewGrid" class="preview-grid" aria-live="polite"></div>
+
+      <label class="field">
+        <span>Title <small>(optional)</small></span>
+        <input id="titleInput" type="text" maxlength="80" placeholder="e.g. Road trip to the coast" />
+      </label>
+
+      <label class="field">
+        <span>Your name <small>(optional)</small></span>
+        <input id="authorInput" type="text" maxlength="60" placeholder="Who's adding this?" />
+      </label>
+
+      <label class="field">
+        <span>Description / your favorite memory</span>
+        <textarea id="memoryInput" rows="5" maxlength="1200" placeholder="What happened here? Why does this moment matter to you?"></textarea>
+      </label>
+
+      <menu class="dialog-actions">
+        <button value="cancel" class="btn" type="button" id="cancelBtn">Cancel</button>
+        <button value="save" class="btn btn-primary" type="submit" id="saveBtn">Save memory</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
